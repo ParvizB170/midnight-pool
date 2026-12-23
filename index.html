@@ -1,0 +1,1380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Midnight Pool 3D</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0a0f0d;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            color: #fff;
+        }
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+        /* HUD Overlay */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 16px;
+        }
+        .hud-panel {
+            background: rgba(10, 15, 13, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(8px);
+            border-radius: 12px;
+            padding: 12px 20px;
+            pointer-events: auto;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+        }
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        h1 {
+            margin: 0;
+            font-size: 1.5rem;
+            letter-spacing: 2px;
+            color: #ff69b4;
+            text-shadow: 0 0 10px rgba(255,105,180,0.6), 0 0 20px rgba(255,105,180,0.4);
+            font-weight: 800;
+        }
+        .stats-container {
+            display: flex;
+            gap: 24px;
+            align-items: center;
+            font-size: 0.95rem;
+        }
+        .player-stat {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .player-stat.active {
+            color: #4ade80;
+            font-weight: bold;
+            text-shadow: 0 0 8px rgba(74,222,128,0.4);
+        }
+        .balls-left {
+            display: flex;
+            gap: 4px;
+            flex-wrap: wrap;
+            max-width: 150px;
+        }
+        /* Controls Footer */
+        .controls-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: env(safe-area-inset-bottom, 0px);
+        }
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        button, select {
+            background: rgba(255, 255, 255, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            color: white;
+            padding: 0 18px;
+            height: 44px;
+            min-height: 44px;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: auto;
+        }
+        button:hover, select:hover {
+            background: rgba(255, 255, 255, 0.25);
+            border-color: rgba(255, 255, 255, 0.7);
+            transform: translateY(-1px);
+        }
+        button:active {
+            transform: translateY(1px);
+        }
+        button.primary {
+            background: #12805e;
+            border-color: #1abc9c;
+        }
+        button.primary:hover {
+            background: #16a085;
+        }
+        select option {
+            background: #111;
+            color: #fff;
+        }
+        /* Power Bar */
+        #power-container {
+            position: absolute;
+            right: 24px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 32px;
+            height: 250px;
+            background: rgba(10, 15, 13, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 16px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            padding: 3px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.6);
+            pointer-events: auto;
+            display: none;
+        }
+        #power-fill {
+            width: 100%;
+            height: 0%;
+            background: linear-gradient(to top, #4ade80, #facc15, #f87171);
+            border-radius: 12px;
+            transition: height 0.05s linear;
+        }
+        /* Message Banner */
+        #message-banner {
+            position: absolute;
+            top: 20%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.9);
+            background: rgba(10, 15, 13, 0.95);
+            border: 2px solid #ff69b4;
+            color: #fff;
+            padding: 16px 32px;
+            border-radius: 16px;
+            font-size: 1.4rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            text-align: center;
+            box-shadow: 0 0 30px rgba(255,105,180,0.4);
+            pointer-events: none;
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 100;
+        }
+        #message-banner.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+        #instructions {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.6);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            color: rgba(255,255,255,0.8);
+            pointer-events: none;
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        @media(max-width: 768px) {
+            h1 { font-size: 1.2rem; }
+            .stats-container { font-size: 0.85rem; gap: 12px; }
+            button, select { height: 44px; font-size: 0.85rem; padding: 0 12px; }
+            #power-container { right: 12px; height: 180px; width: 26px; }
+            #instructions { display: none; }
+        }
+    </style>
+
+    <!-- Import Map for Three.js 0.160.0 -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+            }
+        }
+    </script>
+</head>
+<body>
+    <div id="canvas-container"></div>
+
+    <div id="hud">
+        <header class="hud-panel">
+            <h1>MIDNIGHT POOL</h1>
+            <div class="stats-container">
+                <div id="player1-stat" class="player-stat active">
+                    <span id="p1-name">You (Solids)</span>
+                    <div id="p1-balls" class="balls-left"></div>
+                </div>
+                <div id="player2-stat" class="player-stat">
+                    <span id="p2-name">Computer (Stripes)</span>
+                    <div id="p2-balls" class="balls-left"></div>
+                </div>
+            </div>
+        </header>
+
+        <div id="instructions">Drag mouse/touch to aim • Hold Mouse, Space or Shoot Button for Power • Release to Strike</div>
+
+        <div class="controls-footer">
+            <div class="btn-group">
+                <button id="camera-btn" class="primary">Camera: Side</button>
+                <select id="difficulty-select">
+                    <option value="easy">Easy AI</option>
+                    <option value="normal" selected>Normal AI</option>
+                    <option value="hard">Hard AI</option>
+                </select>
+                <button id="newgame-btn">New Game</button>
+            </div>
+            <div class="btn-group">
+                <button id="shoot-btn" class="primary" style="display:none; padding: 0 28px; font-size: 1.1rem;">SHOOT</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="power-container">
+        <div id="power-fill"></div>
+    </div>
+
+    <div id="message-banner"></div>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        // --- AUDIO SYSTEM (Web Audio API Synthesizer) ---
+        class SoundSystem {
+            constructor() {
+                this.ctx = null;
+                this.initListener();
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            initListener() {
+                const unlock = () => {
+                    this.init();
+                    window.removeEventListener('pointerdown', unlock);
+                    window.removeEventListener('keydown', unlock);
+                };
+                window.addEventListener('pointerdown', unlock);
+                window.addEventListener('keydown', unlock);
+            }
+            playClack(intensity = 0.5) {
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(400 + intensity * 600, now);
+                osc.frequency.exponentialRampToValueAtTime(80, now + 0.08);
+
+                gain.gain.setValueAtTime(intensity * 0.7, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.08);
+            }
+            playCushion() {
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.exponentialRampToValueAtTime(40, now + 0.12);
+
+                gain.gain.setValueAtTime(0.5, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.12);
+            }
+            playPocket() {
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(110, now + 0.3);
+
+                gain.gain.setValueAtTime(0.6, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.3);
+            }
+            playStrike() {
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(120, now);
+                osc.frequency.exponentialRampToValueAtTime(30, now + 0.1);
+
+                gain.gain.setValueAtTime(0.4, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.1);
+            }
+        }
+
+        const sound = new SoundSystem();
+
+        // --- GAME CONSTANTS & STATE ---
+        const TABLE_W = 10.0;
+        const TABLE_H = 5.0;
+        const BALL_R = 0.17;
+        const CUSHION_RESTITUTION = 0.8;
+        const FRICTION = 1.5;
+        const MAX_SPEED = 14.0;
+        const SUB_STEPS = 8;
+
+        const POCKET_RADIUS = 0.32;
+        const POCKETS = [
+            new THREE.Vector3(-TABLE_W/2 + 0.2, 0, -TABLE_H/2 + 0.2), // Top-Left
+            new THREE.Vector3(0, 0, -TABLE_H/2 + 0.1),               // Top-Middle
+            new THREE.Vector3(TABLE_W/2 - 0.2, 0, -TABLE_H/2 + 0.2),  // Top-Right
+            new THREE.Vector3(-TABLE_W/2 + 0.2, 0, TABLE_H/2 - 0.2),   // Bottom-Left
+            new THREE.Vector3(0, 0, TABLE_H/2 - 0.1),                // Bottom-Middle
+            new THREE.Vector3(TABLE_W/2 - 0.2, 0, TABLE_H/2 - 0.2)   // Bottom-Right
+        ];
+
+        let scene, renderer;
+        let cameraSide, cameraCue, cameraTop, cameraCinematic, currentCamera;
+        let cameraViews = ['side', 'cue', 'top', 'cinematic'];
+        let cameraViewIndex = 0;
+
+        let balls = [];
+        let tableGroup, cueStickMesh;
+        let gameState = 'AIMING'; // AIMING, CHARGING, MOVING, GAMEOVER
+        let currentTurn = 1; // 1: Player, 2: Computer
+        let playerGroup = null; // 'solids', 'stripes', or null
+        let computerGroup = null;
+        let aiDifficulty = 'normal'; // easy, normal, hard
+
+        // Aiming & Power state
+        let aimAngle = 0; // radians
+        let cuePower = 0; // 0 to 1
+        let isCharging = false;
+        let powerDirection = 1;
+
+        // Turn tracking for fouls
+        let firstHitBall = null;
+        let pottedThisTurn = [];
+
+        // UI Elements
+        const hudEl = {
+            p1Stat: document.getElementById('player1-stat'),
+            p2Stat: document.getElementById('player2-stat'),
+            p1Name: document.getElementById('p1-name'),
+            p2Name: document.getElementById('p2-name'),
+            p1Balls: document.getElementById('p1-balls'),
+            p2Balls: document.getElementById('p2-balls'),
+            cameraBtn: document.getElementById('camera-btn'),
+            difficultySelect: document.getElementById('difficulty-select'),
+            newGameBtn: document.getElementById('newgame-btn'),
+            shootBtn: document.getElementById('shoot-btn'),
+            powerContainer: document.getElementById('power-container'),
+            powerFill: document.getElementById('power-fill'),
+            messageBanner: document.getElementById('message-banner')
+        };
+
+        // --- INITIALIZATION ---
+        function init() {
+            const container = document.getElementById('canvas-container');
+
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a120e);
+            scene.fog = new THREE.FogExp2(0x0a120e, 0.015);
+
+            // Renderer (Sharp Pixel Ratio up to 2.5, ACES Filmic Tone Mapping, High Exposure)
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2.5));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.65;
+            renderer.outputColorSpace = THREE.SRGBColorSpace;
+            container.appendChild(renderer.domElement);
+
+            // Cameras Setup
+            cameraSide = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+            cameraSide.position.set(0, 6.5, 5.5);
+            cameraSide.lookAt(0, 0, 0);
+
+            cameraCue = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+
+            cameraTop = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+            cameraTop.position.set(0, 11.5, 0.01);
+            cameraTop.lookAt(0, 0, 0);
+
+            cameraCinematic = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+            cameraCinematic.position.set(4.5, 5.5, -4.5);
+            cameraCinematic.lookAt(0, 0, 0);
+
+            currentCamera = cameraSide;
+
+            // Lighting & Environment (Ultra-sharp & Bright)
+            setupEnvironment();
+
+            // Table & Balls
+            createTable();
+            createCueStick();
+            setupBalls();
+            setupAimbasis();
+
+            // Event Listeners
+            window.addEventListener('resize', onWindowResize);
+            setupControls();
+
+            // Start loop
+            renderer.setAnimationLoop(animate);
+        }
+
+        // --- ENVIRONMENT & LIGHTING (SHARP & BRIGHT) ---
+        function setupEnvironment() {
+            // Warm ambient light
+            const ambient = new THREE.AmbientLight(0x4a3b30, 1.8);
+            scene.add(ambient);
+
+            // Hemisphere fill light
+            const hemi = new THREE.HemisphereLight(0xffffff, 0x334433, 1.4);
+            scene.add(hemi);
+
+            // Ultra-sharp 4K shadow map point light overhead
+            const tableLight = new THREE.PointLight(0xfffaee, 6.0, 30);
+            tableLight.position.set(0, 5.5, 0);
+            tableLight.castShadow = true;
+            tableLight.shadow.mapSize.width = 4096;
+            tableLight.shadow.mapSize.height = 4096;
+            tableLight.shadow.bias = -0.0003;
+            tableLight.shadow.radius = 2.0;
+            scene.add(tableLight);
+
+            // Fill light
+            const fillLight = new THREE.PointLight(0x2e6652, 3.2, 20);
+            fillLight.position.set(0, 3.5, 0);
+            scene.add(fillLight);
+
+            // Wood Floor
+            const floorGeo = new THREE.PlaneGeometry(40, 40);
+            const floorMat = new THREE.MeshStandardMaterial({
+                color: 0x221610,
+                roughness: 0.45,
+                metalness: 0.15
+            });
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.y = -1.5;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // Dark Wall with Neon Sign
+            const wallGeo = new THREE.PlaneGeometry(40, 20);
+            const wallMat = new THREE.MeshStandardMaterial({
+                color: 0x08100c,
+                roughness: 0.8
+            });
+            const wall = new THREE.Mesh(wallGeo, wallMat);
+            wall.position.set(0, 8.5, -8);
+            scene.add(wall);
+
+            // Neon Sign ("Midnight Pool")
+            createNeonSign();
+        }
+
+        function createNeonSign() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 2048;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.font = 'bold 192px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#ff69b4';
+            ctx.shadowColor = '#ff69b4';
+            ctx.shadowBlur = 45;
+            ctx.fillText('MIDNIGHT POOL', canvas.width / 2, canvas.height / 2);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+            const mat = new THREE.MeshBasicMaterial({
+                map: texture,
+                transparent: true,
+                blending: THREE.AdditiveBlending
+            });
+            const geo = new THREE.PlaneGeometry(8, 2);
+            const neon = new THREE.Mesh(geo, mat);
+            neon.position.set(0, 8.2, -7.9);
+            scene.add(neon);
+        }
+
+        // --- POOL TABLE ---
+        function createTable() {
+            tableGroup = new THREE.Group();
+            scene.add(tableGroup);
+
+            // Playing surface (green cloth)
+            const clothGeo = new THREE.BoxGeometry(TABLE_W, 0.2, TABLE_H);
+            const clothMat = new THREE.MeshStandardMaterial({
+                color: 0x149e73,
+                roughness: 0.75,
+                metalness: 0.05
+            });
+            const cloth = new THREE.Mesh(clothGeo, clothMat);
+            cloth.position.y = -0.1;
+            cloth.receiveShadow = true;
+            tableGroup.add(cloth);
+
+            // Dark Polished Wood Rails
+            const railMat = new THREE.MeshStandardMaterial({
+                color: 0x311a0e,
+                roughness: 0.25,
+                metalness: 0.25
+            });
+
+            const railThickness = 0.5;
+            const railHeight = 0.35;
+
+            // Left & Right Rails
+            const sideRailGeo = new THREE.BoxGeometry(railThickness, railHeight, TABLE_H + railThickness);
+            const leftRail = new THREE.Mesh(sideRailGeo, railMat);
+            leftRail.position.set(-TABLE_W/2 - railThickness/2, railHeight/2 - 0.1, 0);
+            leftRail.castShadow = true;
+            tableGroup.add(leftRail);
+
+            const rightRail = new THREE.Mesh(sideRailGeo, railMat);
+            rightRail.position.set(TABLE_W/2 + railThickness/2, railHeight/2 - 0.1, 0);
+            rightRail.castShadow = true;
+            tableGroup.add(rightRail);
+
+            // Top & Bottom Rails (split for middle pockets)
+            const endRailLength = (TABLE_W - 0.8) / 2;
+            const endRailGeo = new THREE.BoxGeometry(endRailLength, railHeight, railThickness);
+
+            [-TABLE_H/2 - railThickness/2, TABLE_H/2 + railThickness/2].forEach(z => {
+                [-TABLE_W/4 - 0.2, TABLE_W/4 + 0.2].forEach(x => {
+                    const endRail = new THREE.Mesh(endRailGeo, railMat);
+                    endRail.position.set(x, railHeight/2 - 0.1, z);
+                    endRail.castShadow = true;
+                    tableGroup.add(endRail);
+                });
+            });
+
+            // Brass Pockets
+            const pocketGeo = new THREE.CylinderGeometry(POCKET_RADIUS, POCKET_RADIUS, 0.25, 24);
+            const brassMat = new THREE.MeshStandardMaterial({
+                color: 0xfacc15,
+                roughness: 0.2,
+                metalness: 0.9
+            });
+
+            POCKETS.forEach(pos => {
+                const ring = new THREE.Mesh(pocketGeo, brassMat);
+                ring.position.copy(pos);
+                ring.position.y = 0.01;
+                tableGroup.add(ring);
+            });
+        }
+
+        // --- BALL GENERATION & SHARP PROCEDURAL TEXTURES ---
+        function createBallTexture(number) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;  // High resolution for crisp numbers/stripes
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            const colors = [
+                '#eab308', // 1: Yellow
+                '#2563eb', // 2: Blue
+                '#dc2626', // 3: Red
+                '#7c3aed', // 4: Purple
+                '#ea580c', // 5: Orange
+                '#16a34a', // 6: Green
+                '#991b1b', // 7: Maroon
+                '#111111'  // 8: Black
+            ];
+
+            if (number === 0) {
+                // Cue Ball
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, 512, 512);
+            } else if (number <= 8) {
+                // Solids
+                ctx.fillStyle = colors[number - 1];
+                ctx.fillRect(0, 0, 512, 512);
+
+                // Number Circle (Crisp white circle)
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(256, 256, 110, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#000000';
+                ctx.font = 'bold 128px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(number, 256, 256);
+            } else {
+                // Stripes (9-15)
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, 512, 512);
+
+                ctx.fillStyle = colors[(number - 9)];
+                ctx.fillRect(0, 100, 512, 312);
+
+                // Number Circle
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(256, 256, 100, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#000000';
+                ctx.font = 'bold 120px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(number, 256, 256);
+            }
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.colorSpace = THREE.SRGBColorSpace;
+            texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+            texture.generateMipmaps = true;
+            texture.minFilter = THREE.LinearMipmapLinearFilter;
+            texture.magFilter = THREE.LinearFilter;
+            return texture;
+        }
+
+        function setupBalls() {
+            balls.forEach(b => scene.remove(b.mesh));
+            balls = [];
+
+            // Cue Ball (id 0)
+            createSingleBall(0, new THREE.Vector3(-2.5, BALL_R, 0));
+
+            // 15 Rack Balls
+            const rackPositions = getRackPositions();
+            const numbers = shuffleRack([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]);
+
+            for (let i = 0; i < 15; i++) {
+                createSingleBall(numbers[i], rackPositions[i]);
+            }
+        }
+
+        function createSingleBall(number, pos) {
+            // High segment count for super smooth sphere geometry (64x64)
+            const geometry = new THREE.SphereGeometry(BALL_R, 64, 64);
+            const texture = createBallTexture(number);
+            const material = new THREE.MeshStandardMaterial({
+                map: texture,
+                roughness: 0.08, // Very glossy and reflective
+                metalness: 0.12
+            });
+
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.position.copy(pos);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            scene.add(mesh);
+
+            balls.push({
+                id: number,
+                mesh: mesh,
+                pos: pos.clone(),
+                vel: new THREE.Vector3(0, 0, 0),
+                quat: new THREE.Quaternion(),
+                active: true,
+                type: number === 0 ? 'cue' : (number === 8 ? 'eight' : (number < 8 ? 'solid' : 'stripe'))
+            });
+        }
+
+        function getRackPositions() {
+            const startX = 2.0;
+            const r2 = BALL_R * 2;
+            const positions = [];
+
+            positions.push(new THREE.Vector3(startX, BALL_R, 0));
+            positions.push(new THREE.Vector3(startX + r2 * Math.cos(Math.PI/6), BALL_R, -BALL_R));
+            positions.push(new THREE.Vector3(startX + r2 * Math.cos(Math.PI/6), BALL_R, BALL_R));
+            positions.push(new THREE.Vector3(startX + r2 * Math.cos(Math.PI/6) * 2, BALL_R, -BALL_R * 2));
+            positions.push(new THREE.Vector3(startX + r2 * Math.cos(Math.PI/6) * 2, BALL_R, 0)); // 8-ball
+            positions.push(new THREE.Vector3(startX + r2 * Math.cos(Math.PI/6) * 2, BALL_R, BALL_R * 2));
+            positions.push(new THREE.Vector3(startX + r2 * Math.cos(Math.PI/6) * 3, BALL_R, -BALL_R * 3));
+            positions.push(new THREE.Vector3(startX + r2 * Math.cos(Math.PI/6) * 3, BALL_R, -BALL_R));
+            positions.push(new THREE.Vector3(startX + r2 * Math.cos(Math.PI/6) * 3, BALL_R, BALL_R));
+            positions.push(new THREE.Vector3(startX + r2 * Math.cos(Math.PI/6) * 3, BALL_R, BALL_R * 3));
+            positions.push(new THREE.Vector3(startX + r2 * Math.cos(Math.PI/6) * 4, BALL_R, -BALL_R * 4));
+            positions.push(new THREE.Vector3(startX + r2 * Math.cos(Math.PI/6) * 4, BALL_R, -BALL_R * 2));
+            positions.push(new THREE.Vector3(startX + r2 * Math.cos(Math.PI/6) * 4, BALL_R, 0));
+            positions.push(new THREE.Vector3(startX + r2 * Math.cos(Math.PI/6) * 4, BALL_R, BALL_R * 2));
+            positions.push(new THREE.Vector3(startX + r2 * Math.cos(Math.PI/6) * 4, BALL_R, BALL_R * 4));
+
+            return positions;
+        }
+
+        function shuffleRack(arr) {
+            const base = [1,2,3,4,5,6,7,9,10,11,12,13,14,15];
+            shuffle(base);
+            base.splice(4, 0, 8); // 8-ball in center
+            return base;
+        }
+
+        function shuffle(a) {
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        }
+
+        // --- CUE STICK & AIM HELPERS ---
+        let aimLineMesh, ghostBallMesh, targetLineMesh;
+
+        function createCueStick() {
+            const cueGeo = new THREE.CylinderGeometry(0.018, 0.038, 5.0, 32);
+            cueGeo.rotateX(Math.PI / 2);
+            const cueMat = new THREE.MeshStandardMaterial({
+                color: 0xa0621d,
+                roughness: 0.3,
+                metalness: 0.1
+            });
+            cueStickMesh = new THREE.Mesh(cueGeo, cueMat);
+            cueStickMesh.castShadow = true;
+            cueStickMesh.visible = false;
+            scene.add(cueStickMesh);
+        }
+
+        function setupAimbasis() {
+            const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 });
+            const points = [new THREE.Vector3(), new THREE.Vector3()];
+            const lineGeo = new THREE.BufferGeometry().setFromPoints(points);
+            aimLineMesh = new THREE.Line(lineGeo, lineMat);
+            scene.add(aimLineMesh);
+
+            const ghostGeo = new THREE.RingGeometry(BALL_R - 0.01, BALL_R, 48);
+            ghostGeo.rotateX(-Math.PI / 2);
+            const ghostMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.65 });
+            ghostBallMesh = new THREE.Mesh(ghostGeo, ghostMat);
+            ghostBallMesh.visible = false;
+            scene.add(ghostBallMesh);
+
+            const tLineMat = new THREE.LineBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.9 });
+            const tLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+            targetLineMesh = new THREE.Line(tLineGeo, tLineMat);
+            scene.add(targetLineMesh);
+        }
+
+        // --- CONTROLS & AIMING ---
+        let pointerDown = false;
+        let pointerPos = { x: 0, y: 0 };
+
+        function setupControls() {
+            window.addEventListener('pointerdown', (e) => {
+                if (gameState !== 'AIMING' || currentTurn !== 1) return;
+                if (e.target.closest('#hud') || e.target.closest('#power-container')) return;
+                pointerDown = true;
+                pointerPos.x = e.clientX;
+                pointerPos.y = e.clientY;
+                startCharging();
+            });
+
+            window.addEventListener('pointermove', (e) => {
+                if (!pointerDown || gameState !== 'AIMING' || currentTurn !== 1) return;
+                const dx = e.clientX - pointerPos.x;
+                pointerPos.x = e.clientX;
+                pointerPos.y = e.clientY;
+
+                aimAngle -= dx * 0.005;
+            });
+
+            window.addEventListener('pointerup', () => {
+                if (isCharging && gameState === 'AIMING' && currentTurn === 1) {
+                    shootCueBall();
+                }
+                pointerDown = false;
+                stopCharging();
+            });
+
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'Space' && gameState === 'AIMING' && currentTurn === 1 && !isCharging) {
+                    e.preventDefault();
+                    startCharging();
+                }
+            });
+            window.addEventListener('keyup', (e) => {
+                if (e.code === 'Space' && isCharging && gameState === 'AIMING' && currentTurn === 1) {
+                    e.preventDefault();
+                    shootCueBall();
+                    stopCharging();
+                }
+            });
+
+            // Camera Cycling (4 Views)
+            hudEl.cameraBtn.addEventListener('click', () => {
+                cameraViewIndex = (cameraViewIndex + 1) % cameraViews.length;
+                const viewName = cameraViews[cameraViewIndex];
+                activeCameraView = viewName;
+
+                if (viewName === 'side') currentCamera = cameraSide;
+                else if (viewName === 'cue') currentCamera = cameraCue;
+                else if (viewName === 'top') currentCamera = cameraTop;
+                else if (viewName === 'cinematic') currentCamera = cameraCinematic;
+
+                hudEl.cameraBtn.innerText = `Camera: ${viewName.charAt(0).toUpperCase() + viewName.slice(1)}`;
+            });
+
+            hudEl.difficultySelect.addEventListener('change', (e) => {
+                aiDifficulty = e.target.value;
+            });
+
+            hudEl.newGameBtn.addEventListener('click', () => {
+                resetGame();
+            });
+
+            hudEl.shootBtn.addEventListener('pointerdown', () => {
+                if (gameState === 'AIMING' && currentTurn === 1) {
+                    startCharging();
+                }
+            });
+            hudEl.shootBtn.addEventListener('pointerup', () => {
+                if (isCharging && gameState === 'AIMING' && currentTurn === 1) {
+                    shootCueBall();
+                    stopCharging();
+                }
+            });
+        }
+
+        let chargeInterval = null;
+        function startCharging() {
+            if (isCharging) return;
+            isCharging = true;
+            cuePower = 0.05;
+            powerDirection = 1;
+            hudEl.powerContainer.style.display = 'flex';
+            hudEl.shootBtn.style.display = 'inline-flex';
+
+            chargeInterval = setInterval(() => {
+                cuePower += powerDirection * 0.03;
+                if (cuePower >= 1.0) {
+                    cuePower = 1.0;
+                    powerDirection = -1;
+                } else if (cuePower <= 0.05) {
+                    cuePower = 0.05;
+                    powerDirection = 1;
+                }
+                hudEl.powerFill.style.height = `${cuePower * 100}%`;
+            }, 20);
+        }
+
+        function stopCharging() {
+            if (!isCharging) return;
+            isCharging = false;
+            if (chargeInterval) clearInterval(chargeInterval);
+            hudEl.powerContainer.style.display = 'none';
+            hudEl.shootBtn.style.display = 'none';
+        }
+
+        function shootCueBall() {
+            const cue = balls.find(b => b.id === 0);
+            if (!cue || !cue.active) return;
+
+            const dir = new THREE.Vector3(Math.sin(aimAngle), 0, Math.cos(aimAngle));
+            const speed = cuePower * MAX_SPEED;
+            cue.vel.copy(dir.multiplyScalar(speed));
+
+            sound.playStrike();
+            gameState = 'MOVING';
+            firstHitBall = null;
+            pottedThisTurn = [];
+
+            cueStickMesh.visible = false;
+            aimLineMesh.visible = false;
+            ghostBallMesh.visible = false;
+            targetLineMesh.visible = false;
+        }
+
+        // --- GAME LOOP & PHYSICS ---
+        function onWindowResize() {
+            cameraSide.aspect = window.innerWidth / window.innerHeight;
+            cameraSide.updateProjectionMatrix();
+            cameraCue.aspect = window.innerWidth / window.innerHeight;
+            cameraCue.updateProjectionMatrix();
+            cameraTop.aspect = window.innerWidth / window.innerHeight;
+            cameraTop.updateProjectionMatrix();
+            cameraCinematic.aspect = window.innerWidth / window.innerHeight;
+            cameraCinematic.updateProjectionMatrix();
+
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        let lastFrameTime = 0;
+        function animate(time) {
+            let dt = (time - lastFrameTime) / 1000;
+            if (dt > 0.033) dt = 0.033;
+            lastFrameTime = time;
+
+            const cue = balls.find(b => b.id === 0);
+            if (cue && cue.active) {
+                const dir = new THREE.Vector3(Math.sin(aimAngle), 0, Math.cos(aimAngle));
+                cameraCue.position.copy(cue.pos).sub(dir.clone().multiplyScalar(0.6)).add(new THREE.Vector3(0, 0.35, 0));
+                cameraCue.lookAt(cue.pos.clone().add(dir.clone().multiplyScalar(3.0)).add(new THREE.Vector3(0, 0.2, 0)));
+            }
+
+            if (gameState === 'AIMING' && cue && cue.active) {
+                updateAimVisuals(cue);
+                if (currentTurn === 2) {
+                    executeAI();
+                }
+            }
+
+            if (gameState === 'MOVING') {
+                const subDt = dt / SUB_STEPS;
+                for (let step = 0; step < SUB_STEPS; step++) {
+                    updatePhysics(subDt);
+                }
+                checkStopped();
+            }
+
+            renderer.render(scene, currentCamera);
+        }
+
+        function updateAimVisuals(cue) {
+            cueStickMesh.visible = true;
+            aimLineMesh.visible = true;
+
+            const dir = new THREE.Vector3(Math.sin(aimAngle), 0, Math.cos(aimAngle));
+            
+            const stickDist = 0.8 + cuePower * 0.6;
+            cueStickMesh.position.copy(cue.pos).sub(dir.clone().multiplyScalar(stickDist + BALL_R));
+            cueStickMesh.position.y = BALL_R;
+            cueStickMesh.rotation.y = aimAngle;
+            cueStickMesh.rotation.z = 0;
+
+            let closestHitDist = 10.0;
+            let hitBall = null;
+            const rayOrigin = cue.pos.clone();
+            const rayDir = dir.clone();
+
+            balls.forEach(b => {
+                if (b.id === 0 || !b.active) return;
+                const toBall = b.pos.clone().sub(rayOrigin);
+                const proj = toBall.dot(rayDir);
+                if (proj > 0) {
+                    const perpSq = toBall.lengthSq() - proj * proj;
+                    const minDist = BALL_R * 2;
+                    if (perpSq < minDist * minDist) {
+                        const backDist = Math.sqrt(minDist * minDist - perpSq);
+                        const hitDist = proj - backDist;
+                        if (hitDist > 0 && hitDist < closestHitDist) {
+                            closestHitDist = hitDist;
+                            hitBall = b;
+                        }
+                    }
+                }
+            });
+
+            const hitPoint = rayOrigin.clone().add(rayDir.clone().multiplyScalar(closestHitDist));
+            const positions = aimLineMesh.geometry.attributes.position.array;
+            positions[0] = cue.pos.x; positions[1] = BALL_R; positions[2] = cue.pos.z;
+            positions[3] = hitPoint.x; positions[4] = BALL_R; positions[5] = hitPoint.z;
+            aimLineMesh.geometry.attributes.position.needsUpdate = true;
+
+            if (hitBall) {
+                ghostBallMesh.visible = true;
+                ghostBallMesh.position.copy(hitPoint);
+                ghostBallMesh.position.y = 0.005;
+
+                targetLineMesh.visible = true;
+                const targetDir = hitBall.pos.clone().sub(hitPoint).normalize();
+                const tPositions = targetLineMesh.geometry.attributes.position.array;
+                tPositions[0] = hitBall.pos.x; tPositions[1] = BALL_R; tPositions[2] = hitBall.pos.z;
+                tPositions[3] = hitBall.pos.x + targetDir.x * 1.5; tPositions[4] = BALL_R; tPositions[5] = hitBall.pos.z + targetDir.z * 1.5;
+                targetLineMesh.geometry.attributes.position.needsUpdate = true;
+            } else {
+                ghostBallMesh.visible = false;
+                targetLineMesh.visible = false;
+            }
+        }
+
+        // --- PHYSICS ENGINE ---
+        function updatePhysics(subDt) {
+            balls.forEach(b => {
+                if (!b.active) return;
+
+                if (b.vel.lengthSq() > 0.0001) {
+                    const speed = b.vel.length();
+                    const drop = FRICTION * subDt;
+                    if (speed <= drop) {
+                        b.vel.set(0, 0, 0);
+                    } else {
+                        b.vel.addScaledVector(b.vel, -drop / speed);
+                    }
+
+                    b.pos.addScaledVector(b.vel, subDt);
+
+                    const moveDist = b.vel.length() * subDt;
+                    const rotAxis = new THREE.Vector3(-b.vel.z, 0, b.vel.x).normalize();
+                    const deltaRot = new THREE.Quaternion().setFromAxisAngle(rotAxis, moveDist / BALL_R);
+                    b.quat.premultiply(deltaRot);
+                    b.mesh.quaternion.copy(b.quat);
+                    b.mesh.position.copy(b.pos);
+
+                    checkCushions(b);
+                    checkPockets(b);
+                }
+            });
+
+            for (let i = 0; i < balls.length; i++) {
+                for (let j = i + 1; j < balls.length; j++) {
+                    const b1 = balls[i];
+                    const b2 = balls[j];
+                    if (!b1.active || !b2.active) continue;
+
+                    const normal = b2.pos.clone().sub(b1.pos);
+                    const dist = normal.length();
+                    const minDist = BALL_R * 2;
+
+                    if (dist < minDist) {
+                        const overlap = minDist - dist;
+                        normal.normalize();
+                        b1.pos.addScaledVector(normal, -overlap * 0.5);
+                        b2.pos.addScaledVector(normal, overlap * 0.5);
+
+                        b1.mesh.position.copy(b1.pos);
+                        b2.mesh.position.copy(b2.pos);
+
+                        const vRel = b2.vel.clone().sub(b1.vel);
+                        const velAlongNormal = vRel.dot(normal);
+
+                        if (velAlongNormal < 0) {
+                            const impulse = normal.clone().multiplyScalar(-velAlongNormal);
+                            b1.vel.sub(impulse);
+                            b2.vel.add(impulse);
+
+                            sound.playClack(Math.min(1.0, (b1.vel.length() + b2.vel.length()) / 10));
+
+                            if ((b1.id === 0 || b2.id === 0) && firstHitBall === null) {
+                                firstHitBall = b1.id === 0 ? b2 : b1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        function checkCushions(b) {
+            const halfW = TABLE_W / 2 - BALL_R;
+            const halfH = TABLE_H / 2 - BALL_R;
+            let bounced = false;
+
+            if (b.pos.x < -halfW) {
+                b.pos.x = -halfW;
+                b.vel.x *= -CUSHION_RESTITUTION;
+                bounced = true;
+            } else if (b.pos.x > halfW) {
+                b.pos.x = halfW;
+                b.vel.x *= -CUSHION_RESTITUTION;
+                bounced = true;
+            }
+
+            if (b.pos.z < -halfH) {
+                b.pos.z = -halfH;
+                b.vel.z *= -CUSHION_RESTITUTION;
+                bounced = true;
+            } else if (b.pos.z > halfH) {
+                b.pos.z = halfH;
+                b.vel.z *= -CUSHION_RESTITUTION;
+                bounced = true;
+            }
+
+            if (bounced) {
+                sound.playCushion();
+            }
+        }
+
+        function checkPockets(b) {
+            for (let i = 0; i < POCKETS.length; i++) {
+                const p = POCKETS[i];
+                const distSq = (b.pos.x - p.x) * (b.pos.x - p.x) + (b.pos.z - p.z) * (b.pos.z - p.z);
+                if (distSq < POCKET_RADIUS * POCKET_RADIUS) {
+                    b.active = false;
+                    b.mesh.visible = false;
+                    b.vel.set(0, 0, 0);
+                    sound.playPocket();
+
+                    if (b.id === 0) {
+                        pottedThisTurn.push('cue');
+                    } else {
+                        pottedThisTurn.push(b);
+                    }
+                    break;
+                }
+            }
+        }
+
+        function checkStopped() {
+            const moving = balls.some(b => b.active && b.vel.lengthSq() > 0.001);
+            if (!moving) {
+                evaluateTurn();
+            }
+        }
+
+        // --- GAME RULES & TURN EVALUATION ---
+        function evaluateTurn() {
+            let foul = false;
+            let extraTurn = false;
+
+            const cuePotted = pottedThisTurn.some(x => x === 'cue');
+            if (cuePotted) {
+                foul = true;
+                showBanner('SCRATCH! Cue ball potted.');
+                const cue = balls.find(b => b.id === 0);
+                cue.active = true;
+                cue.mesh.visible = true;
+                cue.pos.set(-2.5, BALL_R, 0);
+                cue.vel.set(0, 0, 0);
+            }
+
+            if (!foul) {
+                if (firstHitBall === null) {
+                    foul = true;
+                    showBanner('FOUL: Hit no ball.');
+                } else if (playerGroup !== null) {
+                    const currentAssignedGroup = currentTurn === 1 ? playerGroup : computerGroup;
+                    const remainingGroupBalls = balls.filter(b => b.active && b.type === currentAssignedGroup);
+
+                    if (firstHitBall.type === 'eight') {
+                        if (remainingGroupBalls.length > 0) {
+                            foul = true;
+                            showBanner('FOUL: Hit 8-ball prematurely.');
+                        }
+                    } else if (firstHitBall.type !== currentAssignedGroup && firstHitBall.type !== 'eight') {
+                        foul = true;
+                        showBanner(`FOUL: Hit opponent's ball first.`);
+                    }
+                }
+            }
+
+            const realPotted = pottedThisTurn.filter(x => x !== 'cue');
+            if (realPotted.length > 0) {
+                const potted8 = realPotted.find(b => b.type === 'eight');
+                if (potted8) {
+                    const currentAssignedGroup = currentTurn === 1 ? playerGroup : computerGroup;
+                    const remainingGroupBalls = balls.filter(b => b.active && b.type === currentAssignedGroup);
+
+                    if (foul || remainingGroupBalls.length > 0) {
+                        gameOver(currentTurn === 1 ? 2 : 1, 'Potted 8-ball illegally or with foul!');
+                        return;
+                    } else {
+                        gameOver(currentTurn, 'Potting the 8-ball! You Win!');
+                        return;
+                    }
+                }
+
+                if (playerGroup === null) {
+                    const firstPotted = realPotted[0];
+                    if (firstPotted.type !== 'eight') {
+                        if (currentTurn === 1) {
+                            playerGroup = firstPotted.type;
+                            computerGroup = playerGroup === 'solid' ? 'stripe' : 'solid';
+                        } else {
+                            computerGroup = firstPotted.type;
+                            playerGroup = computerGroup === 'solid' ? 'stripe' : 'solid';
+                        }
+                        showBanner(`Groups assigned! Player 1: ${playerGroup}s`);
+                        updateUIStats();
+                    }
+                }
+
+                const currentAssignedGroup = currentTurn === 1 ? playerGroup : computerGroup;
+                if (playerGroup !== null) {
+                    const pottedOwn = realPotted.some(b => b.type === currentAssignedGroup);
+                    if (pottedOwn && !foul) {
+                        extraTurn = true;
+                    }
+                } else if (!foul) {
+                    extraTurn = true;
+                }
+            }
+
+            if (foul) {
+                extraTurn = false;
+                currentTurn = currentTurn === 1 ? 2 : 1;
+                showBanner(`Foul! Turn passes to ${currentTurn === 1 ? 'You' : 'Computer'}`);
+            } else if (!extraTurn) {
+                currentTurn = currentTurn === 1 ? 2 : 1;
+                showBanner(`Turn passes to ${currentTurn === 1 ? 'You' : 'Computer'}`);
+            } else {
+                showBanner('Good shot! Shoot again.');
+            }
+
+            updateUIStats();
+            gameState = 'AIMING';
+        }
+
+        function updateUIStats() {
+            hudEl.p1Name.innerText = `You (${playerGroup ? playerGroup.toUpperCase() + 'S' : 'Unassigned'})`;
+            hudEl.p2Name.innerText = `Computer (${computerGroup ? computerGroup.toUpperCase() + 'S' : 'Unassigned'})`;
+
+            if (currentTurn === 1) {
+                hudEl.p1Stat.classList.add('active');
+                hudEl.p2Stat.classList.remove('active');
+            } else {
+                hudEl.p2Stat.classList.add('active');
+                hudEl.p1Stat.classList.remove('active');
+            }
+
+            const solidsLeft = balls.filter(b => b.active && b.type === 'solid');
+            const stripesLeft = balls.filter(b => b.active && b.type === 'stripe');
+
+            hudEl.p1Balls.innerHTML = `Solids: ${solidsLeft.length} | Stripes: ${stripesLeft.length}`;
+            hudEl.p2Balls.innerHTML = `Remaining`;
+        }
+
+        function showBanner(text) {
+            hudEl.messageBanner.innerText = text;
+            hudEl.messageBanner.classList.add('show');
+            setTimeout(() => {
+                hudEl.messageBanner.classList.remove('show');
+            }, 2500);
+        }
+
+        function gameOver(winner, reason) {
+            gameState = 'GAMEOVER';
+            showBanner(`GAME OVER! ${winner === 1 ? 'You' : 'Computer'} Wins! (${reason})`);
+            setTimeout(() => {
+                resetGame();
+            }, 4000);
+        }
+
+        function resetGame() {
+            playerGroup = null;
+            computerGroup = null;
+            currentTurn = 1;
+            gameState = 'AIMING';
+            setupBalls();
+            updateUIStats();
+            showBanner('New Game Started');
+        }
+
+        // --- COMPUTER AI ---
+        let aiThinking = false;
+        function executeAI() {
+            if (aiThinking || gameState !== 'AIMING' || currentTurn !== 2) return;
+            aiThinking = true;
+
+            setTimeout(() => {
+                const cue = balls.find(b => b.id === 0);
+                if (!cue || !cue.active) {
+                    aiThinking = false;
+                    return;
+                }
+
+                const currentAssignedGroup = computerGroup || (playerGroup ? (playerGroup === 'solid' ? 'stripe' : 'solid') : 'solid');
+                let targetBalls = balls.filter(b => b.active && b.type === currentAssignedGroup);
+                if (targetBalls.length === 0) {
+                    targetBalls = balls.filter(b => b.active && (b.type === 'eight' || b.type === currentAssignedGroup));
+                }
+
+                let bestShot = null;
+                let bestScore = -999;
+
+                targetBalls.forEach(target => {
+                    POCKETS.forEach(pocket => {
+                        const toPocket = pocket.clone().sub(target.pos).normalize();
+                        const ghostPos = target.pos.clone().sub(toPocket.clone().multiplyScalar(BALL_R * 2));
+
+                        const toGhost = ghostPos.clone().sub(cue.pos);
+                        const dist = toGhost.length();
+                        const angle = Math.atan2(toGhost.x, toGhost.z);
+
+                        const score = 10.0 - dist;
+                        if (score > bestScore) {
+                            bestScore = score;
+                            bestShot = { angle: angle, power: Math.min(0.8, Math.max(0.3, dist / 8.0)) };
+                        }
+                    });
+                });
+
+                if (!bestShot) {
+                    bestShot = { angle: Math.random() * Math.PI * 2, power: 0.5 };
+                }
+
+                let errorRange = 0.055;
+                if (aiDifficulty === 'normal') errorRange = 0.02;
+                if (aiDifficulty === 'hard') errorRange = 0.005;
+
+                aimAngle = bestShot.angle + (Math.random() - 0.5) * errorRange;
+                cuePower = bestShot.power;
+
+                aiThinking = false;
+                shootCueBall();
+            }, 1000);
+        }
+
+        init();
+
+    </script>
+</body>
+</html>
